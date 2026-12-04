@@ -1,0 +1,42 @@
+{
+  "name": "ebook-reader",
+  "version": "1.0.0",
+  "description": "电子书朗读器 - 支持托盘驻留与全局快捷键的 Electron 桌面应用",
+  "main": "main.js",
+  "author": "zhangling",
+  "license": "ISC",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^41.7.1",
+    "electron-builder": "^26.15.3"
+  },
+  "build": {
+    "appId": "com.vfund.ebookreader",
+    "productName": "电子书朗读",
+    "files": [
+      "main.js",
+      "preload.js",
+      "speaker.html",
+      "lib/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "identity": null
+    },
+    "dmg": {
+      "title": "电子书朗读",
+      "window": {
+        "width": 540,
+        "height": 380
+      }
+    }
+  }
+}
