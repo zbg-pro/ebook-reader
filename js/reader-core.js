@@ -91,5 +91,128 @@
     return buildBookParts(blocks);
   }
 
-  return { splitSentences, detectTxtHeadings, buildTxtBook };
+  function flattenToc(nodes, depth = 0) {
+    const out = [];
+    for (const n of nodes || []) {
+      out.push({ label: n.label || n.title || '', href: n.href || '', level: depth });
+      if (n.subitems && n.subitems.length) out.push(...flattenToc(n.subitems, depth + 1));
+    }
+    return out;
+  }
+
+  function normalizeHref(href) {
+    return String(href || '').split('#')[0].replace(/^\.?\//, '').toLowerCase();
+  }
+
+  function baseName(href) {
+    const s = normalizeHref(href);
+    const i = s.lastIndexOf('/');
+    return i >= 0 ? s.slice(i + 1) : s;
+  }
+
+  function matchTocToSpine(spineHrefs, tocFlat) {
+    const normSpine = (spineHrefs || []).map(normalizeHref);
+    const used = new Set();
+    const out = [];
+    for (const entry of tocFlat || []) {
+      const href = normalizeHref(entry.href);
+      let idx = normSpine.indexOf(href);
+      if (idx < 0) {
+        const b = baseName(href);
+        idx = normSpine.findIndex(s => baseName(s) === b);
+      }
+      if (idx < 0 || used.has(idx)) continue;
+      used.add(idx);
+      out.push({ label: entry.label, level: entry.level || 0, spineIndex: idx });
+    }
+    return out;
+  }
+
+  function flattenOutline(outline, depth = 0) {
+    const out = [];
+    for (const n of outline || []) {
+      out.push({ title: n.title || '', dest: n.dest, level: depth });
+      if (n.items && n.items.length) out.push(...flattenOutline(n.items, depth + 1));
+    }
+    return out;
+  }
+
+  async function mapPdfOutline(pdfDoc, outlineFlat) {
+    const out = [];
+    for (const entry of outlineFlat || []) {
+      try {
+        let ref = null;
+        if (Array.isArray(entry.dest)) {
+          ref = entry.dest[0];
+        } else if (typeof entry.dest === 'string') {
+          const dest = await pdfDoc.getDestination(entry.dest);
+          if (dest) ref = dest[0];
+        }
+        if (!ref) continue;
+        let pageIndex;
+        if (typeof ref === 'number') pageIndex = ref;
+        else if (typeof pdfDoc.getPageIndex === 'function') pageIndex = await pdfDoc.getPageIndex(ref);
+        else pageIndex = ref.num;
+        if (typeof pageIndex === 'number' && pageIndex >= 0) {
+          out.push({ title: entry.title, level: entry.level || 0, pageIndex });
+        }
+      } catch (e) {
+        // 解析不了的目标直接跳过，不影响其它章节
+      }
+    }
+    return out;
+  }
+
+  function buildEpubBook(spineTexts, tocMapped) {
+    const bySpine = new Map();
+    for (const t of tocMapped || []) {
+      if (!bySpine.has(t.spineIndex)) bySpine.set(t.spineIndex, t);
+    }
+    const blocks = (spineTexts || []).map((text, i) => {
+      const t = bySpine.get(i);
+      return { title: t ? t.label : null, level: t ? t.level : 0, text };
+    });
+    return buildBookParts(blocks);
+  }
+
+  function buildPdfBook(pageTexts, outlineMapped) {
+    const byPage = new Map();
+    for (const o of outlineMapped || []) {
+      if (!byPage.has(o.pageIndex)) byPage.set(o.pageIndex, o);
+    }
+    const blocks = (pageTexts || []).map((text, i) => {
+      const o = byPage.get(i);
+      return { title: o ? o.title : null, level: o ? o.level : 0, text };
+    });
+    return buildBookParts(blocks);
+  }
+
+  function searchSentences(sentences, sentenceChapter, chapters, bookName, query, limit = 200) {
+    const q = String(query == null ? '' : query).trim();
+    if (!q || limit <= 0) return [];
+    const needle = q.toLowerCase();
+    const out = [];
+    for (let i = 0; i < (sentences || []).length && out.length < limit; i++) {
+      const text = sentences[i] || '';
+      const at = text.toLowerCase().indexOf(needle);
+      if (at < 0) continue;
+      const start = Math.max(0, at - 20);
+      const end = Math.min(text.length, at + needle.length + 20);
+      const snippet = (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+      const ch = sentenceChapter[i];
+      const chapterTitle = ch >= 0 && chapters[ch] ? chapters[ch].title : bookName;
+      out.push({ idx: i, chapterTitle, snippet });
+    }
+    return out;
+  }
+
+  function pageOf(idx, pageSize = 500) {
+    return Math.max(0, Math.floor((idx || 0) / (pageSize || 500)));
+  }
+
+  return {
+    splitSentences, detectTxtHeadings, buildTxtBook,
+    flattenToc, matchTocToSpine, flattenOutline, mapPdfOutline,
+    buildEpubBook, buildPdfBook, searchSentences, pageOf
+  };
 });
