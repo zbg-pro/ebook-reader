@@ -3,6 +3,7 @@
     let lastOpenedPath=''; // 当前打开文件的绝对路径（Electron 环境）
     let currentPage=0,totalPages=1;
     let chapters=[],sentenceChapter=new Int32Array(0);
+    let speechChunks=[],speechChunkIdx=0,speechRetried=false;
     const PAGESIZE=500;
     const $=id=>document.getElementById(id);
 
@@ -38,6 +39,8 @@
         showStatus('✅ 重新解码 ['+enc+']');
     }
     function showStatus(msg){const s=$('status');s.textContent=msg;s.classList.add('show');setTimeout(()=>s.classList.remove('show'),2000)}
+    let voiceRetry=0;
+    const VOICE_KEY='eb_voice';
     function loadVoices(){
         const voices=speechSynthesis.getVoices();
         const sel=$('voiceSelect');sel.innerHTML='';
@@ -49,7 +52,17 @@
             opt.textContent=(v.lang.startsWith('zh')?'🇨🇳':'🌐')+' '+v.name+(v.localService?' (本地)':' (在线)');
             sel.appendChild(opt);
         });
-        if(!all.length){const opt=document.createElement('option');opt.textContent='（未找到可用语音）';sel.appendChild(opt)}
+        if(!all.length){
+            const opt=document.createElement('option');
+            opt.textContent='（系统语音未就绪，请稍后重试）';
+            sel.appendChild(opt);
+            if(voiceRetry<5){voiceRetry++;setTimeout(loadVoices,400)}
+            return;
+        }
+        voiceRetry=0;
+        let saved='';
+        try{saved=localStorage.getItem(VOICE_KEY)||''}catch(e){}
+        if(saved&&all.some(v=>v.name===saved))sel.value=saved;
     }
     speechSynthesis.onvoicechanged=loadVoices;
     loadVoices();
@@ -243,27 +256,43 @@
     function speakCurrent(){
         if(currentIdx>=sentences.length){stopSpeak();showStatus('✅ 全文朗读完毕');return}
         ensurePageForIdx(currentIdx);
-        const text=sentences[currentIdx];
-        const utter=new SpeechSynthesisUtterance(text);
-        utter.lang='zh-CN';
-        const vname=$('voiceSelect').value;
-        const voices=speechSynthesis.getVoices();
-        const v=voices.find(v=>v.name===vname);
-        if(v)utter.voice=v;
-        utter.rate=parseFloat($('rateSlider').value);
-        utter.pitch=parseFloat($('pitchSlider').value);
-        utter.volume=parseFloat($('volumeSlider').value);
-        utter.onstart=()=>highlight(currentIdx);
-        utter.onend=()=>{
-            if(!isPlaying)return;
+        speechChunks=EB.speech.splitForSpeech(sentences[currentIdx],180);
+        speechChunkIdx=0;
+        speechRetried=false;
+        speakChunk();
+    }
+    function speakChunk(){
+        if(!isPlaying)return;
+        if(speechChunkIdx>=speechChunks.length){
             currentIdx++;
             updateProgress();
             if(currentIdx<sentences.length){speakCurrent()}
             else{stopSpeak();showStatus('✅ 全文朗读完毕')}
+            return;
+        }
+        const utter=new SpeechSynthesisUtterance(speechChunks[speechChunkIdx]);
+        utter.lang='zh-CN';
+        const vname=$('voiceSelect').value;
+        const voices=speechSynthesis.getVoices();
+        const v=voices.find(x=>x.name===vname);
+        if(v)utter.voice=v;
+        utter.rate=parseFloat($('rateSlider').value);
+        utter.pitch=parseFloat($('pitchSlider').value);
+        utter.volume=parseFloat($('volumeSlider').value);
+        utter.onstart=()=>{if(speechChunkIdx===0)highlight(currentIdx)};
+        utter.onend=()=>{
+            if(!isPlaying)return;
+            speechChunkIdx++;
+            speechRetried=false;
+            speakChunk();
         };
         utter.onerror=e=>{
+            const action=EB.speech.classifyError(e.error);
+            if(action==='ignore')return;
+            if(action==='retry'&&!speechRetried){speechRetried=true;speakChunk();return}
             console.error('Speech error:',e);
-            if(isPlaying){currentIdx++;if(currentIdx<sentences.length)speakCurrent()}
+            speechChunkIdx=speechChunks.length;
+            speakChunk();
         };
         speechSynthesis.speak(utter);
     }
@@ -393,6 +422,7 @@
     }
     function stopSpeak(){
         speechSynthesis.cancel();
+        speechChunks=[];speechChunkIdx=0;speechRetried=false;
         isPlaying=false;isPaused=false;
         $('btnPlay').textContent='▶️ 播放';
         $('btnPlay').disabled=false;
@@ -421,6 +451,7 @@
     $('rateSlider').oninput=function(){$('rateValue').textContent=parseFloat(this.value).toFixed(1)};
     $('pitchSlider').oninput=function(){$('pitchValue').textContent=parseFloat(this.value).toFixed(1)};
     $('volumeSlider').oninput=function(){$('volumeValue').textContent=parseFloat(this.value).toFixed(1)};
+    $('voiceSelect').onchange=()=>{try{localStorage.setItem(VOICE_KEY,$('voiceSelect').value)}catch(e){}};
     $('dropZone').onclick=()=>$('fileInput').click();
     $('fileInput').onchange=e=>handleFile(e.target.files[0]);
     $('dropZone').ondragover=e=>{e.preventDefault();$('dropZone').classList.add('dragover')};
@@ -531,6 +562,7 @@
         }
     }
     setInterval(()=>{if(isPlaying&&sentences.length&&lastFileName){upsertBook(lastFileName,$('encSelect').value,currentPage,currentIdx,sentences.length)}},5000);
+    window.toggleSpeak=toggleSpeak;
     initDisplay();
     showBookshelf();
     $('progressBar').onclick=e=>{
