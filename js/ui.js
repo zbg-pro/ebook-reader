@@ -2,6 +2,7 @@
     let lastFileBuf=null,lastFileName='';
     let lastOpenedPath=''; // 当前打开文件的绝对路径（Electron 环境）
     let currentPage=0,totalPages=1;
+    let chapters=[],sentenceChapter=new Int32Array(0);
     const PAGESIZE=500;
     const $=id=>document.getElementById(id);
 
@@ -73,22 +74,23 @@
                     const arrayBuffer = e.target.result;
                     const loadingTask = pdfjsLib.getDocument(arrayBuffer);
                     const pdfDoc = await loadingTask.promise;
-                    let fullTextBuf = "";
+                    const pageTexts = [];
                     // 遍历所有页面提取文本
                     for(let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++){
                         const page = await pdfDoc.getPage(pageNum);
                         const textContent = await page.getTextContent();
-                        const pageText = textContent.items.map(item => item.str).join(" ");
-                        fullTextBuf += pageText + "\n";
+                        pageTexts.push(textContent.items.map(item => item.str).join(" "));
                     }
-                    fullText = fullTextBuf;
+                    fullText = pageTexts.join("\n");
                     $('bookTitle').textContent = file.name;
                     $('dropZone').style.display='none';
                     $('bookshelf').style.display='none';
                     $('reader').style.display='flex';
                     const mb=(file.size/1048576).toFixed(2);
                     $('sizeText').textContent=`${mb}MB · PDF · ${fullText.length}字`;
-                    parseText(fullText);
+                    const outline = await pdfDoc.getOutline().catch(() => null);
+                    const outlineFlat = outline ? EB.core.flattenOutline(outline) : [];
+                    applyBookParts(EB.core.buildPdfBook(pageTexts, await EB.core.mapPdfOutline(pdfDoc, outlineFlat)));
                     touchBook(file.name,"pdf",sentences.length,lastOpenedPath);
                     const b=getBooks().find(x=>x.name===file.name);
                     if(b){
@@ -116,22 +118,24 @@
                 try{
                     const book = ePub(e.target.result);
                     await book.opened;
-                    let fullTextBuf = "";
+                    const nav = await book.loaded.navigation.catch(() => null);
+                    const tocFlat = EB.core.flattenToc((nav && nav.toc) || []);
+                    const spineTexts = [], spineHrefs = [];
                     for(let item of book.spine.items){
                         if (!item.href) continue;
                         const chapterDoc = await book.load(item.href);
                         const root = chapterDoc.body || chapterDoc.documentElement;
-                        const text = root?.textContent || "";
-                        fullTextBuf += text + "\n";
+                        spineTexts.push(root?.textContent || "");
+                        spineHrefs.push(item.href);
                     }
-                    fullText = fullTextBuf;
+                    fullText = spineTexts.join("\n");
                     $('bookTitle').textContent = file.name;
                     $('dropZone').style.display='none';
                     $('bookshelf').style.display='none';
                     $('reader').style.display='flex';
                     const mb=(file.size/1048576).toFixed(2);
                     $('sizeText').textContent=`${mb}MB · EPUB · ${fullText.length}字`;
-                    parseText(fullText);
+                    applyBookParts(EB.core.buildEpubBook(spineTexts, EB.core.matchTocToSpine(spineHrefs, tocFlat)));
                     touchBook(file.name,"epub",sentences.length,lastOpenedPath);
                     const b=getBooks().find(x=>x.name===file.name);
                     if(b){
@@ -183,19 +187,13 @@
     }
 
     function parseText(text){
-        const raw=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
-        sentences=[];
-        let buf='';
-        for(let i=0;i<raw.length;i++){
-            const ch=raw[i];
-            buf+=ch;
-            if('。！？!?；;\n'.includes(ch)){
-                const t=buf.trim();
-                if(t)sentences.push(t);
-                buf='';
-            }
-        }
-        if(buf.trim())sentences.push(buf.trim());
+        applyBookParts(EB.core.buildTxtBook(text));
+    }
+    // 用解析结果替换全局状态并重新分页（行为与旧 parseText 一致）
+    function applyBookParts(parts){
+        sentences=parts.sentences;
+        sentenceChapter=parts.sentenceChapter;
+        chapters=parts.chapters;
         if(!isPlaying) currentIdx=0;
         totalPages=Math.max(1,Math.ceil(sentences.length/PAGESIZE));
         currentPage=0;
@@ -343,12 +341,14 @@
     const BS_KEY='txt_reader_books_v1';
     function getBooks(){try{return JSON.parse(localStorage.getItem(BS_KEY)||'[]')}catch(e){return[]}}
     function saveBooks(b){try{localStorage.setItem(BS_KEY,JSON.stringify(b))}catch(e){}}
+    function inferFormat(name){const n=String(name||'').toLowerCase();if(n.endsWith('.pdf'))return 'pdf';if(n.endsWith('.epub'))return 'epub';return 'txt'}
     function upsertBook(name,enc,page,idx,total,filePath){
         const books=getBooks();
         const now=Date.now();
         let b=books.find(x=>x.name===name);
         if(!b){b={name,enc,page:0,idx:0,total:0,times:0,firstOpen:now};books.unshift(b)}
         b.enc=enc;b.page=page;b.idx=idx;b.total=total;b.lastRead=now;b.times=(b.times||0)+1;
+        b.format=inferFormat(name);
         // 记录绝对路径，供下次直接打开（Electron 环境）
         if(filePath){b.path=filePath}
         books.sort((a,c)=>(c.lastRead||0)-(a.lastRead||0));
@@ -361,6 +361,7 @@
         let b=books.find(x=>x.name===name);
         if(!b){b={name,enc,page:0,idx:0,total,times:0,firstOpen:now};books.unshift(b)}
         b.enc=enc;b.total=total;b.lastRead=now;b.times=(b.times||0)+1;
+        b.format=inferFormat(name);
         if(filePath){b.path=filePath}
         books.sort((a,c)=>(c.lastRead||0)-(a.lastRead||0));
         saveBooks(books.slice(0,30));
