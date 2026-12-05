@@ -3,13 +3,6 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
     /**
-     * 按绝对路径读取文件（供书架直接打开）
-     * @param {string} filePath
-     * @returns {Promise<{ok:boolean, name?:string, data?:ArrayBuffer, error?:string}>}
-     */
-    readFileByPath: (filePath) => ipcRenderer.invoke('read-file-by-path', filePath),
-
-    /**
      * 获取拖入/选择的 File 对象的绝对路径（仅 Electron 环境可用）
      * @param {File} file
      * @returns {string} 绝对路径，失败返回空字符串
@@ -20,5 +13,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
         } catch (e) {
             return '';
         }
+    },
+
+    /**
+     * 托管书库
+     */
+    library: {
+        list: () => ipcRenderer.invoke('library:list'),
+        importFile: (p) => ipcRenderer.invoke('library:import-file', p),
+        importFolder: () => ipcRenderer.invoke('library:import-folder'),
+        open: (id) => ipcRenderer.invoke('library:open', id),
+        remove: (id) => ipcRenderer.invoke('library:remove', id),
+        updateProgress: (id, idx, total) => ipcRenderer.invoke('library:progress', id, idx, total)
+    },
+
+    /**
+     * 朗读期间阻止系统挂起
+     */
+    power: {
+        set: (on) => ipcRenderer.invoke('power:set', on)
     }
 });

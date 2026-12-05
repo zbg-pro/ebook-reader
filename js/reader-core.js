@@ -20,17 +20,30 @@
   function splitSentences(text) {
     const raw = String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const out = [];
-    let buf = '';
+    let start = 0;
     for (let i = 0; i < raw.length; i++) {
-      const ch = raw[i];
-      buf += ch;
-      if (SPLIT_CHARS.includes(ch)) {
-        const t = buf.trim();
+      if (SPLIT_CHARS.includes(raw[i])) {
+        const t = raw.slice(start, i + 1).trim();
         if (t) out.push(t);
-        buf = '';
+        start = i + 1;
       }
     }
-    if (buf.trim()) out.push(buf.trim());
+    const tail = raw.slice(start).trim();
+    if (tail) out.push(tail);
+    return out;
+  }
+
+  // PDF 的 textContent.items：中文逐字 item 之间不能插空格，英文单词之间要保留
+  function joinPdfText(items) {
+    let out = '';
+    for (const it of items || []) {
+      const s = it && it.str != null ? String(it.str) : '';
+      if (s) {
+        if (out && /[A-Za-z0-9]$/.test(out) && /^[A-Za-z0-9]/.test(s)) out += ' ';
+        out += s;
+      }
+      if (it && it.hasEOL) out += '\n';
+    }
     return out;
   }
 
@@ -220,6 +233,6 @@
   return {
     splitSentences, detectTxtHeadings, buildTxtBook,
     flattenToc, matchTocToSpine, flattenOutline, mapPdfOutline,
-    buildEpubBook, buildPdfBook, searchSentences, pageOf, clampIndex
+    buildEpubBook, buildPdfBook, searchSentences, pageOf, clampIndex, joinPdfText
   };
 });

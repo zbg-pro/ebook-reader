@@ -97,3 +97,9 @@ test('TXT 章节数上限 500', () => {
   const book = core.buildTxtBook(lines.join('\n'));
   assert.strictEqual(book.chapters.length, 500);
 });
+
+test('joinPdfText 中文不插空格，英文保留词间空格，hasEOL 保留换行', () => {
+  assert.strictEqual(core.joinPdfText([{ str: '中' }, { str: '文' }, { str: '字' }]), '中文字');
+  assert.strictEqual(core.joinPdfText([{ str: 'Hello' }, { str: 'World' }]), 'Hello World');
+  assert.strictEqual(core.joinPdfText([{ str: '甲' }, { str: '乙', hasEOL: true }, { str: '丙' }]), '甲乙\n丙');
+});

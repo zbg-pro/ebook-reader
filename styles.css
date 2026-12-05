@@ -78,7 +78,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .bookshelf{margin:10px auto 20px;width:90%;max-width:600px}
 .bookshelf h3{color:var(--accent);font-size:15px;margin-bottom:10px;padding-left:4px}
 .bookshelf .bs-empty{color:var(--muted-3);text-align:center;padding:20px;font-size:13px}
-.bookshelf-list{display:flex;flex-direction:column;gap:8px}
+.bs-list,.bookshelf-list{display:flex;flex-direction:column;gap:8px}
 .bs-item{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--panel);border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s}
 .bs-item:hover{border-color:var(--accent);background:var(--accent-faint)}
 .bs-item .bs-icon{font-size:24px;flex-shrink:0}
@@ -130,3 +130,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .dp-theme.active,.dp-width.active{border-color:var(--accent);color:var(--accent)}
 .dp-row input[type=range]{flex:1;accent-color:var(--accent)}
 .dp-val{width:28px;text-align:right;color:var(--accent)}
+
+/* 首页操作条 */
+.home-actions{display:flex;justify-content:center;gap:8px;margin:14px auto 0;flex-shrink:0}

@@ -24,7 +24,8 @@
       "speaker.html",
       "styles.css",
       "js/**/*",
-      "lib/**/*"
+      "lib/**/*",
+      "library.js"
     ],
     "mac": {
       "category": "public.app-category.productivity",

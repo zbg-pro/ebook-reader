@@ -28,3 +28,12 @@ test('监听 voiceschanged 而不是拼错的 onvoicechanged', () => {
   assert.match(ui, /onvoiceschanged\s*=|addEventListener\(\s*['"]voiceschanged['"]/);
   assert.doesNotMatch(ui, /onvoicechanged\s*=/);
 });
+
+test('打包白名单覆盖主进程新入口', () => {
+  assert.ok(pkg.build.files.includes('library.js'));
+});
+
+test('不再暴露按绝对路径读取的 IPC', () => {
+  const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+  assert.doesNotMatch(main, /read-file-by-path/);
+});

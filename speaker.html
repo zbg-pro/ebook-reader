@@ -23,6 +23,9 @@
     <h1>📖 TXT / EPUB / PDF 语音阅读器</h1>
     <p>纯本地运行 · 拖入 txt/epub/pdf 文件开始聆听</p>
 </div>
+<div class="home-actions">
+    <button class="btn btn-stop" onclick="importFolder()">📁 导入文件夹</button>
+</div>
 <div class="drop-zone" id="dropZone">
     <div class="icon">📄</div>
     <p>拖拽 TXT / EPUB / PDF 文件到此处，或点击选择文件</p>
@@ -38,6 +41,7 @@
             <button class="btn btn-stop" id="btnStop" onclick="stopSpeak()" disabled>⏹️ 停止</button>
             <button class="btn btn-stop" onclick="document.getElementById('fileInput').click()">📂 换一本</button>
             <button class="btn btn-stop" onclick="showBookshelf()">📚 书架</button>
+            <button class="btn btn-stop" onclick="importFolder()">📁 导入文件夹</button>
             <button class="btn btn-stop" id="btnToc" onclick="togglePanel('toc')">☰ 目录</button>
             <button class="btn btn-stop" id="btnSearch" onclick="togglePanel('search')">🔍 搜索</button>
             <button class="btn btn-stop" id="btnDisplay" onclick="toggleDisplayPanel()">Aa</button>

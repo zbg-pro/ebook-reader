@@ -1,8 +1,23 @@
 // Ebook Reader - Electron 主进程
 // 功能：窗口管理、最小化到托盘、全局快捷键控制语音朗读
-const { app, BrowserWindow, Tray, Menu, globalShortcut, nativeImage, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, nativeImage, ipcMain, dialog, powerSaveBlocker } = require('electron');
 const path = require('path');
-const fs = require('fs').promises;
+const { createLibrary } = require('./library');
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+    app.quit();
+}
+
+let library = null;
+function getLibrary() {
+    if (!library) {
+        library = createLibrary({
+            baseDir: app.getPath('userData')
+        });
+    }
+    return library;
+}
 
 let win = null;
 let tray = null;
@@ -11,23 +26,32 @@ let isQuitting = false;
 // 全局快捷键（可修改后重启应用生效）
 const TOGGLE_SHORTCUT = 'CmdOrCtrl+Shift+P';
 
-// IPC：按绝对路径读取文件，供书架直接打开
-// 返回 { ok: true, data: ArrayBuffer, name } 或 { ok: false, error }
-ipcMain.handle('read-file-by-path', async (event, filePath) => {
-    try {
-        if (typeof filePath !== 'string' || !filePath) {
-            return { ok: false, error: 'invalid path' };
+// 托管书库（书只按 id 读取托管副本）
+
+// 托管书库
+ipcMain.handle('library:list', () => getLibrary().list());
+ipcMain.handle('library:import-file', (event, p) => getLibrary().importFile(p));
+ipcMain.handle('library:import-folder', async () => {
+    const r = await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, error: 'canceled' };
+    return getLibrary().importFolder(r.filePaths[0]);
+});
+ipcMain.handle('library:open', (event, id) => getLibrary().readBook(id));
+ipcMain.handle('library:remove', (event, id) => getLibrary().remove(id));
+ipcMain.handle('library:progress', (event, id, idx, total) => getLibrary().updateProgress(id, idx, total));
+
+// 朗读期间阻止 macOS App Nap / 系统挂起（只在播放时持有）
+let powerBlockerId = null;
+ipcMain.handle('power:set', (event, on) => {
+    if (on) {
+        if (powerBlockerId === null || !powerSaveBlocker.isStarted(powerBlockerId)) {
+            powerBlockerId = powerSaveBlocker.start('prevent-app-suspension');
         }
-        const buf = await fs.readFile(filePath);
-        return {
-            ok: true,
-            name: path.basename(filePath),
-            // Buffer -> ArrayBuffer，供渲染进程构造 File/Blob
-            data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
-        };
-    } catch (err) {
-        return { ok: false, error: err.code || err.message };
+    } else if (powerBlockerId !== null) {
+        try { powerSaveBlocker.stop(powerBlockerId); } catch (e) {}
+        powerBlockerId = null;
     }
+    return { ok: true };
 });
 
 function createWindow() {
@@ -72,6 +96,18 @@ function showWindow() {
     }
 }
 
+if (gotSingleInstanceLock) {
+    app.on('second-instance', () => {
+        if (win) {
+            if (win.isMinimized()) win.restore();
+            win.show();
+            win.focus();
+        } else {
+            createWindow();
+        }
+    });
+}
+
 function createTray() {
     // 16x16 纯色模板图标，无需外部图片资源
     const icon = nativeImage.createFromDataURL(
@@ -95,7 +131,9 @@ function registerShortcuts() {
     }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+    if (!gotSingleInstanceLock) return;
+    await getLibrary().ensure();
     createWindow();
     createTray();
     registerShortcuts();

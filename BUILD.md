@@ -8,10 +8,10 @@
 - **全局快捷键**：`Cmd + Shift + P` 切换暂停/继续（系统任何位置有效）
 - **托盘驻留**：关闭窗口最小化到菜单栏，后台朗读不中断
 - **智能书架**：
-  - 自动记录阅读位置、进度、打开次数
-  - **点击书架直接打开**（Electron 环境记录文件绝对路径，无需重复选择）
-  - 文件被移动/删除时自动回退到文件选择框，重新选择后更新路径
-  - 旧书架数据（无路径）自动兼容，行为不变
+  - 导入时复制到应用托管目录，点击直接打开，原文件移动/删除不影响
+  - 自动记录阅读位置与进度
+  - 点「导入文件夹」批量导入，按内容 SHA-1 去重
+  - 旧书架（localStorage）首次启动备份后移除，需要重新导入旧书
 
 ## 环境要求
 
@@ -22,7 +22,7 @@
 ## 安装依赖
 
 ```bash
-cd tools/ebook-reader
+cd ebook-reader
 npm install
 ```
 
@@ -91,11 +91,24 @@ codesign --force --deep -s - "/Applications/电子书朗读.app"
 注意：ad-hoc 签名只满足 Apple Silicon 内核的启动要求，不能通过 Gatekeeper；
 要让对方双击无感打开，只能走 Apple Developer Program（99 美元/年）+ 公证。
 
+## 托管书库
+
+- 位置：`~/Library/Application Support/ebook-reader/books/`
+- 索引：`~/Library/Application Support/ebook-reader/library.json`
+- 导入时按内容 SHA-1 复制入库；书架点击直接打开副本，原文件移动/删除不影响。
+- 单文件上限 200MB。
+- 旧书架（localStorage `txt_reader_books_v1`）首次启动会备份为 `txt_reader_books_v1_backup` 后移除，需要重新导入旧书。
+
+### 导入
+
+- 拖入文件：自动复制入库。
+- 点「📁 导入文件夹」：扫描目录，去重后导入。
+
 ## 自定义配置
 
 ### 修改全局快捷键
 
-编辑 `main.js` 第 11 行：
+编辑 `main.js` 顶部的 `TOGGLE_SHORTCUT`：
 
 ```js
 const TOGGLE_SHORTCUT = 'CmdOrCtrl+Shift+P';
@@ -123,11 +136,11 @@ npx electron-builder --mac --universal
 
 ## 技术说明
 
-- **主进程**：`main.js`（窗口管理、托盘、全局快捷键、IPC 文件读取）
-- **preload**：`preload.js`（contextBridge 暴露 `electronAPI.readFileByPath` / `getPathForFile`）
+- **主进程**：`main.js`（窗口管理、托盘、全局快捷键、书库 IPC）
+- **preload**：`preload.js`（contextBridge 暴露 `electronAPI.library.*` / `getPathForFile`）
 - **渲染页面**：`speaker.html`（结构）+ `styles.css`（主题与样式）+ `js/reader-core.js`（解析/章节/搜索）、`js/speech.js`（长句切分与错误分类）、`js/ui.js`（交互）
-- **书架存储**：localStorage（key: `txt_reader_books_v1`），Electron 下持久化于 `~/Library/Application Support/ebook-reader/`
-  - 记录字段：`name`（主键）、`enc`、`page`、`idx`（阅读位置）、`total`、`path`（绝对路径）、`times`、`lastRead`
+- **书库**：`library.js`；索引 `~/Library/Application Support/ebook-reader/library.json`，副本 `books/`
+  - 记录字段：`id`（内容 SHA-1）、`file`、`name`、`format`、`size`、`idx`（阅读位置）、`total`、`lastRead`、`addedAt`
 - **防节流**：`webPreferences.backgroundThrottling = false`，确保窗口隐藏后语音朗读不被 Chromium 中断
 - **库引用**：`lib/`（pdf/epub/jszip）通过相对路径引用，Electron 与浏览器行为一致，无需改动
 
