@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TXT/EPUB/PDF 语音阅读器</title>
+    <script>
+        try { document.documentElement.dataset.theme = localStorage.getItem('eb_theme') || 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+    </script>
     <link rel="stylesheet" href="styles.css">
     <!-- 本地库，请将js放入lib文件夹 -->
     <!-- 先加载JSZip！！！顺序不能反 -->
@@ -36,6 +39,7 @@
             <button class="btn btn-stop" onclick="document.getElementById('fileInput').click()">📂 换一本</button>
             <button class="btn btn-stop" onclick="showBookshelf()">📚 书架</button>
             <button class="btn btn-stop" id="btnToc" onclick="togglePanel('toc')">☰ 目录</button>
+            <button class="btn btn-stop" id="btnDisplay" onclick="toggleDisplayPanel()">Aa</button>
         </div>
     </div>
     <div class="settings">
@@ -93,6 +97,34 @@
         </div>
         <div class="sp-body" id="tocList"></div>
         <div class="sp-body" id="searchPane" style="display:none"><div class="sp-empty">搜索功能下一步接入</div></div>
+    </div>
+    <div class="display-panel" id="displayPanel">
+        <div class="dp-row">
+            <span class="dp-label">主题</span>
+            <div class="dp-themes">
+                <button class="dp-theme" data-theme="dark" onclick="pickTheme('dark')">深色</button>
+                <button class="dp-theme" data-theme="light" onclick="pickTheme('light')">浅色</button>
+                <button class="dp-theme" data-theme="sepia" onclick="pickTheme('sepia')">护眼</button>
+            </div>
+        </div>
+        <div class="dp-row">
+            <span class="dp-label">字号</span>
+            <input type="range" id="fontSizeSlider" min="14" max="24" step="1" value="17" oninput="onTypoChange()">
+            <span class="dp-val" id="fontSizeVal">17</span>
+        </div>
+        <div class="dp-row">
+            <span class="dp-label">行距</span>
+            <input type="range" id="lineHeightSlider" min="1.5" max="2.2" step="0.1" value="1.9" oninput="onTypoChange()">
+            <span class="dp-val" id="lineHeightVal">1.9</span>
+        </div>
+        <div class="dp-row">
+            <span class="dp-label">宽度</span>
+            <div class="dp-widths">
+                <button class="dp-width" data-width="640" onclick="pickWidth(640)">窄</button>
+                <button class="dp-width" data-width="860" onclick="pickWidth(860)">中</button>
+                <button class="dp-width" data-width="1100" onclick="pickWidth(1100)">宽</button>
+            </div>
+        </div>
     </div>
 </div>
 <div class="now-reading" id="nowReading">

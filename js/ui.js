@@ -320,6 +320,44 @@
         const cur=sentenceChapter[currentIdx]??-1;
         document.querySelectorAll('.toc-item').forEach(n=>{n.classList.toggle('active',+n.dataset.ch===cur)});
     }
+    const TYPO_KEY='eb_typography';
+    let typography={fontSize:17,lineHeight:1.9,width:860};
+    function loadTypography(){
+        try{const t=JSON.parse(localStorage.getItem(TYPO_KEY)||'null');if(t)typography=Object.assign(typography,t)}catch(e){}
+    }
+    function applyTheme(name){
+        document.documentElement.dataset.theme=name;
+        try{localStorage.setItem('eb_theme',name)}catch(e){}
+        document.querySelectorAll('.dp-theme').forEach(b=>b.classList.toggle('active',b.dataset.theme===name));
+    }
+    function applyTypography(cfg){
+        typography=Object.assign(typography,cfg||{});
+        const s=document.documentElement.style;
+        s.setProperty('--reader-font-size',typography.fontSize+'px');
+        s.setProperty('--reader-line-height',String(typography.lineHeight));
+        s.setProperty('--reader-width',typography.width+'px');
+        $('fontSizeSlider').value=typography.fontSize;
+        $('fontSizeVal').textContent=typography.fontSize;
+        $('lineHeightSlider').value=typography.lineHeight;
+        $('lineHeightVal').textContent=Number(typography.lineHeight).toFixed(1);
+        document.querySelectorAll('.dp-width').forEach(b=>b.classList.toggle('active',+b.dataset.width===typography.width));
+        try{localStorage.setItem(TYPO_KEY,JSON.stringify(typography))}catch(e){}
+    }
+    function pickTheme(name){applyTheme(name)}
+    function pickWidth(w){applyTypography({width:w})}
+    function onTypoChange(){applyTypography({fontSize:+$('fontSizeSlider').value,lineHeight:+$('lineHeightSlider').value})}
+    function toggleDisplayPanel(){$('displayPanel').classList.toggle('show')}
+    function initDisplay(){
+        loadTypography();
+        applyTheme(document.documentElement.dataset.theme||'dark');
+        applyTypography(typography);
+        document.addEventListener('click',e=>{
+            const p=$('displayPanel');
+            if(!p.classList.contains('show'))return;
+            if(p.contains(e.target)||e.target.id==='btnDisplay')return;
+            p.classList.remove('show');
+        });
+    }
     function pauseSpeak(){
         if(!isPlaying)return;
         speechSynthesis.pause();
@@ -473,6 +511,7 @@
         }
     }
     setInterval(()=>{if(isPlaying&&sentences.length&&lastFileName){upsertBook(lastFileName,$('encSelect').value,currentPage,currentIdx,sentences.length)}},5000);
+    initDisplay();
     showBookshelf();
     $('progressBar').onclick=e=>{
         if(!sentences.length)return;
