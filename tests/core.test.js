@@ -84,3 +84,16 @@ test('搜索：中文、英文、无结果、正则元字符', () => {
   assert.strictEqual(core.searchSentences(s, ch, [], '书', '.*')[0].idx, 2);
   assert.strictEqual(core.searchSentences(s, ch, [], '书', '书', 0).length, 0);
 });
+
+test('恢复位置钳制在 [0, total-1]', () => {
+  assert.strictEqual(core.clampIndex(5, 3), 2);
+  assert.strictEqual(core.clampIndex(-1, 3), 0);
+  assert.strictEqual(core.clampIndex(0, 0), 0);
+});
+
+test('TXT 章节数上限 500', () => {
+  const lines = [];
+  for (let i = 1; i <= 700; i++) lines.push('第' + i + '章 标题');
+  const book = core.buildTxtBook(lines.join('\n'));
+  assert.strictEqual(book.chapters.length, 500);
+});

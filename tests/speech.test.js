@@ -26,3 +26,10 @@ test('错误分类', () => {
   assert.strictEqual(speech.classifyError('synthesis-failed'), 'retry');
   assert.strictEqual(speech.classifyError('not-allowed'), 'advance');
 });
+
+test('错误处理结果：重试一次后跳过', () => {
+  assert.strictEqual(speech.errorOutcome('synthesis-failed', false), 'retry');
+  assert.strictEqual(speech.errorOutcome('synthesis-failed', true), 'skip');
+  assert.strictEqual(speech.errorOutcome('interrupted', false), 'ignore');
+  assert.strictEqual(speech.errorOutcome('not-allowed', false), 'skip');
+});

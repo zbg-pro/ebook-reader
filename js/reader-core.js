@@ -15,6 +15,7 @@
   ];
   const MAX_HEADING_LEN = 40;
   const MIN_TXT_HEADINGS = 3;
+  const MAX_TXT_CHAPTERS = 500;
 
   function splitSentences(text) {
     const raw = String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
@@ -78,12 +79,13 @@
     if (headings.length < MIN_TXT_HEADINGS) {
       blocks.push({ title: null, level: 0, text: raw });
     } else {
-      const firstLine = headings[0].lineIndex;
+      const kept = headings.slice(0, MAX_TXT_CHAPTERS);
+      const firstLine = kept[0].lineIndex;
       const leadingText = lines.slice(0, firstLine).join('\n');
       if (leadingText.trim()) blocks.push({ title: '前言', level: 0, text: leadingText });
-      headings.forEach((h, i) => {
+      kept.forEach((h, i) => {
         const start = h.lineIndex;
-        const end = i + 1 < headings.length ? headings[i + 1].lineIndex : lines.length;
+        const end = i + 1 < kept.length ? kept[i + 1].lineIndex : lines.length;
         blocks.push({ title: h.title, level: 0, text: lines.slice(start, end).join('\n') });
       });
     }
@@ -210,9 +212,14 @@
     return Math.max(0, Math.floor((idx || 0) / (pageSize || 500)));
   }
 
+  function clampIndex(idx, total) {
+    const n = Math.max(1, Number(total) || 0);
+    return Math.max(0, Math.min(Number(idx) || 0, n - 1));
+  }
+
   return {
     splitSentences, detectTxtHeadings, buildTxtBook,
     flattenToc, matchTocToSpine, flattenOutline, mapPdfOutline,
-    buildEpubBook, buildPdfBook, searchSentences, pageOf
+    buildEpubBook, buildPdfBook, searchSentences, pageOf, clampIndex
   };
 });

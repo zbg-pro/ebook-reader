@@ -3,7 +3,7 @@
     let lastOpenedPath=''; // 当前打开文件的绝对路径（Electron 环境）
     let currentPage=0,totalPages=1;
     let chapters=[],sentenceChapter=new Int32Array(0);
-    let speechChunks=[],speechChunkIdx=0,speechRetried=false;
+    let speechChunks=[],speechChunkIdx=0,speechRetried=false,speechHadError=false;
     const PAGESIZE=500;
     const $=id=>document.getElementById(id);
 
@@ -64,7 +64,7 @@
         try{saved=localStorage.getItem(VOICE_KEY)||''}catch(e){}
         if(saved&&all.some(v=>v.name===saved))sel.value=saved;
     }
-    speechSynthesis.onvoicechanged=loadVoices;
+    speechSynthesis.onvoiceschanged=loadVoices;
     loadVoices();
 
     async function handleFile(file){
@@ -107,7 +107,7 @@
                     touchBook(file.name,"pdf",sentences.length,lastOpenedPath);
                     const b=getBooks().find(x=>x.name===file.name);
                     if(b){
-                        currentIdx = b.idx||0;
+                        currentIdx = EB.core.clampIndex(b.idx||0, sentences.length);
                         renderCurrentHighlight();
                         goToCurrent();
                         showStatus(`↩️恢复阅读位置 ${currentIdx}句`);
@@ -152,7 +152,7 @@
                     touchBook(file.name,"epub",sentences.length,lastOpenedPath);
                     const b=getBooks().find(x=>x.name===file.name);
                     if(b){
-                        currentIdx = b.idx||0;
+                        currentIdx = EB.core.clampIndex(b.idx||0, sentences.length);
                         renderCurrentHighlight();
                         goToCurrent();
                         showStatus(`↩️恢复阅读位置 ${currentIdx}句`);
@@ -259,6 +259,7 @@
         speechChunks=EB.speech.splitForSpeech(sentences[currentIdx],180);
         speechChunkIdx=0;
         speechRetried=false;
+        speechHadError=false;
         speakChunk();
     }
     function speakChunk(){
@@ -267,6 +268,7 @@
             currentIdx++;
             updateProgress();
             if(currentIdx<sentences.length){speakCurrent()}
+            else if(speechHadError){stopSpeak();showStatus('⚠️ 已到结尾，最后一句朗读失败')}
             else{stopSpeak();showStatus('✅ 全文朗读完毕')}
             return;
         }
@@ -287,10 +289,12 @@
             speakChunk();
         };
         utter.onerror=e=>{
-            const action=EB.speech.classifyError(e.error);
+            const action=EB.speech.errorOutcome(e.error,speechRetried);
             if(action==='ignore')return;
-            if(action==='retry'&&!speechRetried){speechRetried=true;speakChunk();return}
+            if(action==='retry'){speechRetried=true;speakChunk();return}
             console.error('Speech error:',e);
+            speechHadError=true;
+            showStatus('⚠️ 朗读失败，已跳过第 '+(currentIdx+1)+' 句');
             speechChunkIdx=speechChunks.length;
             speakChunk();
         };
@@ -551,10 +555,11 @@
         // epub/pdf不走编码逻辑
         if(["epub","pdf"].includes(b.enc)) return;
         if(b.enc&&b.enc!==enc){$('encSelect').value=b.enc;reloadWithEncoding();return}
-        if(sentences.length&&b.idx<sentences.length){
-            const p=Math.floor((b.idx||0)/PAGESIZE);
+        if(sentences.length){
+            const idx=EB.core.clampIndex(b.idx||0,sentences.length);
+            const p=Math.floor(idx/PAGESIZE);
             renderPage(p,true);
-            currentIdx=b.idx||0;
+            currentIdx=idx;
             renderCurrentHighlight();
             scrollToSentence(currentIdx);
             updateProgress();

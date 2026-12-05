@@ -22,3 +22,9 @@ test('打包白名单包含新资源', () => {
   assert.ok(pkg.build.files.includes('styles.css'));
   assert.ok(pkg.build.files.includes('js/**/*'));
 });
+
+test('监听 voiceschanged 而不是拼错的 onvoicechanged', () => {
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'js/ui.js'), 'utf8');
+  assert.match(ui, /onvoiceschanged\s*=|addEventListener\(\s*['"]voiceschanged['"]/);
+  assert.doesNotMatch(ui, /onvoicechanged\s*=/);
+});

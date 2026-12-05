@@ -36,5 +36,13 @@
     return 'advance';
   }
 
-  return { splitForSpeech, classifyError };
+  // 同句只重试一次；重试后仍失败就跳过
+  function errorOutcome(error, alreadyRetried) {
+    const action = classifyError(error);
+    if (action === 'ignore') return 'ignore';
+    if (action === 'retry' && !alreadyRetried) return 'retry';
+    return 'skip';
+  }
+
+  return { splitForSpeech, classifyError, errorOutcome };
 });
