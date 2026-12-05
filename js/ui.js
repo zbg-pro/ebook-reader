@@ -283,11 +283,42 @@
         const el=document.querySelector('.sentence[data-idx="'+idx+'"]');
         if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
         showNowReading(idx);
+        markCurrentChapter();
     }
     function showNowReading(idx){
         if(idx>=sentences.length)return;
         $('nrText').textContent=sentences[idx];
         $('nowReading').classList.add('show');
+    }
+    function escapeHtml(s){
+        const d=document.createElement('div');
+        d.textContent=String(s==null?'':s);
+        return d.innerHTML;
+    }
+    function togglePanel(tab){
+        const p=$('sidePanel');
+        if(p.classList.contains('show')){closePanel();return}
+        p.classList.add('show');
+        switchTab(tab||'toc');
+        renderToc();
+    }
+    function switchTab(tab){
+        document.querySelectorAll('.sp-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+        $('tocList').style.display=tab==='toc'?'block':'none';
+        $('searchPane').style.display=tab==='search'?'block':'none';
+        if(tab==='toc')renderToc();
+    }
+    function closePanel(){$('sidePanel').classList.remove('show')}
+    function renderToc(){
+        const el=$('tocList');
+        if(!chapters.length){el.innerHTML='<div class="sp-empty">未识别到章节</div>';return}
+        el.innerHTML=chapters.map((c,i)=>'<div class="toc-item" style="padding-left:'+(12+c.level*14)+'px" data-idx="'+c.startIdx+'" data-ch="'+i+'">'+escapeHtml(c.title)+'</div>').join('');
+        el.querySelectorAll('.toc-item').forEach(n=>{n.onclick=()=>jumpTo(+n.dataset.idx)});
+        markCurrentChapter();
+    }
+    function markCurrentChapter(){
+        const cur=sentenceChapter[currentIdx]??-1;
+        document.querySelectorAll('.toc-item').forEach(n=>{n.classList.toggle('active',+n.dataset.ch===cur)});
     }
     function pauseSpeak(){
         if(!isPlaying)return;
@@ -314,7 +345,7 @@
     function jumpTo(idx){
         currentIdx=idx;
         if(isPlaying){speechSynthesis.cancel();speakCurrent()}
-        else{ensurePageForIdx(idx);renderCurrentHighlight();scrollToSentence(idx);updateProgress();showNowReading(idx)}
+        else{ensurePageForIdx(idx);renderCurrentHighlight();scrollToSentence(idx);updateProgress();showNowReading(idx);markCurrentChapter()}
     }
     function renderCurrentHighlight(){
         document.querySelectorAll('.sentence').forEach(el=>{

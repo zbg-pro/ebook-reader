@@ -9,7 +9,7 @@
         .drop-zone .icon{font-size:48px}
         .drop-zone p{margin-top:12px;color:#888}
         .drop-zone input{display:none}
-        .reader{flex:1;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto;overflow:hidden;padding:0 12px}
+        .reader{position:relative;flex:1;display:flex;flex-direction:column;width:100%;max-width:860px;margin:0 auto;overflow:hidden;padding:0 12px}
         .reader-header{display:flex;align-items:center;justify-content:space-between;padding:10px 0;flex-wrap:wrap;gap:8px;flex-shrink:0}
         .book-title{font-size:15px;color:#e94560;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}
         .controls{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -63,4 +63,17 @@
         .bs-item .bs-del:hover{color:#e94560;border-color:#e94560}
         .bs-open-hint{color:#888;font-size:11px;text-align:center;margin-top:6px;padding:0 4px}
         .bs-open-hint span{color:#e94560}
+        .side-panel{position:absolute;top:0;right:0;bottom:0;width:280px;background:#16213e;border-left:1px solid #0f3460;z-index:150;display:none;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.35)}
+        .side-panel.show{display:flex}
+        .sp-tabs{display:flex;align-items:center;gap:4px;padding:10px 10px 8px;border-bottom:1px solid #0f3460;flex-shrink:0}
+        .sp-tab{flex:1;padding:6px 8px;background:transparent;border:1px solid transparent;border-radius:6px;color:#888;font-size:13px;cursor:pointer}
+        .sp-tab.active{background:#0f3460;color:#e0e0e0;border-color:#1a4a80}
+        .sp-close{margin-left:4px;background:transparent;border:none;color:#888;font-size:14px;cursor:pointer;padding:4px 6px}
+        .sp-close:hover{color:#e94560}
+        .sp-body{flex:1;overflow-y:auto;padding:8px 6px}
+        .sp-empty{color:#555;text-align:center;padding:24px 12px;font-size:13px}
+        .toc-item{padding:7px 10px;border-radius:5px;cursor:pointer;font-size:13px;color:#cfcfcf;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .toc-item:hover{background:rgba(233,69,96,.08)}
+        .toc-item.active{background:rgba(233,69,96,.18);color:#e94560;border-left:3px solid #e94560}
+        @media (max-width:900px){.side-panel{width:85%}}
     
