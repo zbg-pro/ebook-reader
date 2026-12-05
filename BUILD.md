@@ -69,6 +69,28 @@ npm run pack
    - 首次打开若提示"无法验证开发者"，右键 → 打开
 2. **安装到应用程序**：双击 `.dmg`，将应用拖入 `Applications` 文件夹
 
+## 发给别人（未签名）
+
+未签名的 `.app` 通过微信 / 邮件 / AirDrop / 网盘传输会被 Gatekeeper 拦截，
+表现为"无法打开，因为 Apple 无法检查其是否包含恶意软件"，或直接提示"已损坏"。
+
+接收方执行一次：
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/电子书朗读.app"
+```
+
+或打开「系统设置 → 隐私与安全性」，在底部点「仍要打开」（macOS 15 起右键 → 打开已被取消）。
+
+Apple Silicon 上若仍提示无法打开，可在本机补一次 ad-hoc 签名：
+
+```bash
+codesign --force --deep -s - "/Applications/电子书朗读.app"
+```
+
+注意：ad-hoc 签名只满足 Apple Silicon 内核的启动要求，不能通过 Gatekeeper；
+要让对方双击无感打开，只能走 Apple Developer Program（99 美元/年）+ 公证。
+
 ## 自定义配置
 
 ### 修改全局快捷键
@@ -103,7 +125,7 @@ npx electron-builder --mac --universal
 
 - **主进程**：`main.js`（窗口管理、托盘、全局快捷键、IPC 文件读取）
 - **preload**：`preload.js`（contextBridge 暴露 `electronAPI.readFileByPath` / `getPathForFile`）
-- **渲染页面**：`speaker.html`（电子书阅读 + 语音朗读 + 书架管理）
+- **渲染页面**：`speaker.html`（结构）+ `styles.css`（主题与样式）+ `js/reader-core.js`（解析/章节/搜索）、`js/speech.js`（长句切分与错误分类）、`js/ui.js`（交互）
 - **书架存储**：localStorage（key: `txt_reader_books_v1`），Electron 下持久化于 `~/Library/Application Support/ebook-reader/`
   - 记录字段：`name`（主键）、`enc`、`page`、`idx`（阅读位置）、`total`、`path`（绝对路径）、`times`、`lastRead`
 - **防节流**：`webPreferences.backgroundThrottling = false`，确保窗口隐藏后语音朗读不被 Chromium 中断
