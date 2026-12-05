@@ -39,6 +39,7 @@
             <button class="btn btn-stop" onclick="document.getElementById('fileInput').click()">📂 换一本</button>
             <button class="btn btn-stop" onclick="showBookshelf()">📚 书架</button>
             <button class="btn btn-stop" id="btnToc" onclick="togglePanel('toc')">☰ 目录</button>
+            <button class="btn btn-stop" id="btnSearch" onclick="togglePanel('search')">🔍 搜索</button>
             <button class="btn btn-stop" id="btnDisplay" onclick="toggleDisplayPanel()">Aa</button>
         </div>
     </div>
@@ -96,7 +97,13 @@
             <button class="sp-close" onclick="closePanel()">✕</button>
         </div>
         <div class="sp-body" id="tocList"></div>
-        <div class="sp-body" id="searchPane" style="display:none"><div class="sp-empty">搜索功能下一步接入</div></div>
+        <div class="sp-body" id="searchPane" style="display:none">
+            <div class="sp-search-bar">
+                <input type="text" id="searchInput" placeholder="搜索全书…" onkeydown="if(event.key==='Enter')runSearch()">
+                <button class="sp-search-btn" onclick="runSearch()">搜索</button>
+            </div>
+            <div id="searchResults" class="sp-results"></div>
+        </div>
     </div>
     <div class="display-panel" id="displayPanel">
         <div class="dp-row">

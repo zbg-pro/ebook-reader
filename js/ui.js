@@ -307,6 +307,7 @@
         $('tocList').style.display=tab==='toc'?'block':'none';
         $('searchPane').style.display=tab==='search'?'block':'none';
         if(tab==='toc')renderToc();
+        else $('searchInput').focus();
     }
     function closePanel(){$('sidePanel').classList.remove('show')}
     function renderToc(){
@@ -319,6 +320,25 @@
     function markCurrentChapter(){
         const cur=sentenceChapter[currentIdx]??-1;
         document.querySelectorAll('.toc-item').forEach(n=>{n.classList.toggle('active',+n.dataset.ch===cur)});
+    }
+    function runSearch(){
+        const q=$('searchInput').value;
+        const results=EB.core.searchSentences(sentences,sentenceChapter,chapters,lastFileName||'本书',q,200);
+        renderSearchResults(results);
+    }
+    function renderSearchResults(results){
+        const el=$('searchResults');
+        if(!$('searchInput').value.trim()){el.innerHTML='';return}
+        if(!results.length){el.innerHTML='<div class="sr-empty">没有找到匹配内容</div>';return}
+        const head='<div class="sr-count">共 '+results.length+' 条'+(results.length>=200?'（只显示前 200 条）':'')+'</div>';
+        el.innerHTML=head+results.map(r=>'<div class="sr-item" data-idx="'+r.idx+'"><div class="sr-ch">'+escapeHtml(r.chapterTitle)+'</div><div class="sr-text">'+escapeHtml(r.snippet)+'</div></div>').join('');
+        el.querySelectorAll('.sr-item').forEach(n=>{n.onclick=()=>{jumpTo(+n.dataset.idx);flashSentence(+n.dataset.idx)}});
+    }
+    function flashSentence(idx){
+        const el=document.querySelector('.sentence[data-idx="'+idx+'"]');
+        if(!el)return;
+        el.classList.add('flash');
+        setTimeout(()=>el.classList.remove('flash'),1200);
     }
     const TYPO_KEY='eb_typography';
     let typography={fontSize:17,lineHeight:1.9,width:860};
